@@ -1,0 +1,32 @@
+name: Mantener Supabase Activo
+
+on:
+  schedule:
+    # Se ejecuta automáticamente cada 3 días a las 14:00 UTC (~8:00 AM Chihuahua)
+    - cron: '0 14 */3 * *'
+  workflow_dispatch:
+
+jobs:
+  ping-supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hacer consulta ligera a Supabase
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "Faltan los secretos SUPABASE_URL o SUPABASE_KEY en GitHub."
+            exit 1
+          fi
+          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+            "${SUPABASE_URL}/rest/v1/doses?select=id&limit=1" \
+            -H "apikey: ${SUPABASE_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_KEY}")
+          echo "Respuesta de Supabase: HTTP ${HTTP_STATUS}"
+          if [ "$HTTP_STATUS" -ge 200 ] && [ "$HTTP_STATUS" -lt 300 ]; then
+            echo "Latido enviado correctamente."
+          else
+            echo "Error al contactar Supabase (HTTP ${HTTP_STATUS})."
+            exit 1
+          fi
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
